@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 import cv2
+import numpy as np
 from ultralytics import YOLO
 
 from src.utils.common import (
@@ -92,6 +93,8 @@ def draw_detections(
     image_path: str | Path,
     detections: list[dict[str, Any]],
     save_path: str | Path,
+    *,
+    image_bgr: np.ndarray | None = None,
 ) -> None:
     """
     将检测框与类别文字绘制到图像并保存。
@@ -100,7 +103,8 @@ def draw_detections(
         - 绿色：YOLO 原始框（refined_by=yolo）
         - 橙色：经 SAM 精炼后的框（refined_by=sam）
     """
-    img = cv2.imread(str(image_path))
+    # Reuse decoded input without drawing into the caller's SAM image.
+    img = image_bgr.copy() if image_bgr is not None else cv2.imread(str(image_path))
     if img is None:
         raise FileNotFoundError(f"无法读取图像: {image_path}")
     for det in detections:
@@ -121,7 +125,8 @@ def draw_detections(
             cv2.LINE_AA,
         )
     ensure_dir(Path(save_path).parent)
-    cv2.imwrite(str(save_path), img)
+    if not cv2.imwrite(str(save_path), img):
+        raise OSError(f"无法保存可视化图像: {save_path}")
 
 
 def run_detect(

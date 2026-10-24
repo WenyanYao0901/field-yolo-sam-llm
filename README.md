@@ -77,6 +77,20 @@ scripts/          sample image utilities
 docs/             manuscript draft (in preparation)
 ```
 
+## Output reliability and geometry
+
+- SAM mask boxes use pixel edges: a mask covering the full image maps to
+  `[0, 0, width, height]`, with normalized YOLO center `[0.5, 0.5]`.
+- The pipeline reuses its decoded image for visualization and uses a set for
+  refinement-index lookup. Rendering does not mutate the source image.
+- Failed visualization or mask writes raise an error instead of reporting success.
+- JSON files are serialized to a temporary file in the output directory and
+  atomically replaced. Serialization failures preserve the previous JSON file;
+  non-finite numbers are rejected. This is per-file protection, not a transaction
+  across an entire pipeline run.
+- `labels_sam` contains only successfully refined boxes; it is a partial
+  annotation aid and requires review/completion before use as training labels.
+
 ## Dataset policy
 
 The repository does not distribute the field dataset. Put locally cleared data

@@ -10,6 +10,9 @@
 from __future__ import annotations
 
 import json
+import math
+import os
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -90,8 +93,19 @@ def save_json(data: Any, path: str | Path) -> None:
     """
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
+    # Replace only after a complete serialization; preserve old results on error.
+    temporary_path = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=path.parent,
+            prefix=f".{path.name}.", suffix=".tmp", delete=False,
+        ) as f:
+            temporary_path = Path(f.name)
+            json.dump(data, f, ensure_ascii=False, indent=2, allow_nan=False)
+        os.replace(temporary_path, path)
+    finally:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
 
 
 def pick_device(prefer: str = "") -> str:
@@ -132,7 +146,7 @@ def list_images(folder: str | Path) -> list[Path]:
     if folder.is_file():
         return [folder] if folder.suffix.lower() in exts else []
     # rglob：适配按地块/日期分子目录存放的田间数据
-    return sorted(p for p in folder.rglob("*") if p.suffix.lower() in exts)
+    return sorted(p for p in folder.rglob("*") if p.is_file() and p.suffix.lower() in exts)
 
 
 def relative_image_path(image_path: str | Path, source: str | Path) -> Path:
@@ -168,8 +182,8 @@ def validate_inference_params(
         raise ValueError(f"conf 必须在 [0, 1] 内，当前为 {conf}")
     if not 0.0 <= iou <= 1.0:
         raise ValueError(f"iou 必须在 [0, 1] 内，当前为 {iou}")
-    if imgsz <= 0:
-        raise ValueError(f"imgsz 必须大于 0，当前为 {imgsz}")
+    if isinstance(imgsz, bool) or not isinstance(imgsz, int) or imgsz <= 0:
+        raise ValueError(f"imgsz 必须为正整数，当前为 {imgsz}")
     if (conf_low is None) != (conf_high is None):
         raise ValueError("conf_low 和 conf_high 必须同时提供")
     if conf_low is not None and conf_high is not None:
@@ -178,9 +192,11 @@ def validate_inference_params(
                 "难例置信度区间必须满足 0 <= conf_low < conf_high <= 1，"
                 f"当前为 [{conf_low}, {conf_high})"
             )
-    if hard_score_thresh is not None and hard_score_thresh < 0:
+    if hard_score_thresh is not None and (
+        not math.isfinite(hard_score_thresh) or hard_score_thresh < 0
+    ):
         raise ValueError(
-            f"hard_score_thresh 不能为负数，当前为 {hard_score_thresh}"
+            f"hard_score_thresh 必须为非负有限数，当前为 {hard_score_thresh}"
         )
 
 

@@ -35,13 +35,18 @@ def _mask_to_yolo_bbox(mask: np.ndarray, img_w: int, img_h: int) -> list[float] 
     返回:
         [cx, cy, w, h]（相对宽高归一化到 0~1）；无效掩膜返回 None
     """
+    # Use exclusive upper pixel edges, consistent with YOLO xyxy boxes.
+    if mask.ndim != 2 or mask.shape != (img_h, img_w):
+        raise ValueError("掩膜尺寸必须与原图尺寸一致")
+    if img_w <= 0 or img_h <= 0:
+        raise ValueError("图像尺寸必须大于 0")
     ys, xs = np.where(mask > 0)
     if len(xs) == 0:
         return None
-    x1, x2 = float(xs.min()), float(xs.max())
-    y1, y2 = float(ys.min()), float(ys.max())
-    bw = x2 - x1 + 1
-    bh = y2 - y1 + 1
+    x1, x2 = float(xs.min()), float(xs.max()) + 1
+    y1, y2 = float(ys.min()), float(ys.max()) + 1
+    bw = x2 - x1
+    bh = y2 - y1
     # 过小区域通常是噪声，直接丢弃
     if bw <= 1 or bh <= 1:
         return None

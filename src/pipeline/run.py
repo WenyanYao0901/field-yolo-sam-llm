@@ -170,12 +170,12 @@ def run_pipeline(
         sam_labels: list[dict[str, Any]] = []
 
         # 同一张图只编码一次 embedding
-        refine_indices = [
+        refine_indices = {
             i
             for i, det in enumerate(item["detections"])
             if predictor is not None
             and _should_refine_box(det, image_is_hard, conf_low, conf_high)
-        ]
+        }
         img_h = img_w = 0
         if refine_indices:
             img_h, img_w = set_sam_image(predictor, image)
@@ -211,14 +211,15 @@ def run_pipeline(
                     )
                     mask_path = mask_dir / rel_path.parent / f"{img_path.stem}_{i}.png"
                     ensure_dir(mask_path.parent)
-                    cv2.imwrite(str(mask_path), refined["mask"] * 255)
+                    if not cv2.imwrite(str(mask_path), refined["mask"] * 255):
+                        raise OSError(f"无法保存 SAM 掩膜: {mask_path}")
 
             merged.append(out_det)
 
         if sam_labels:
             save_yolo_label(label_dir / rel_path.with_suffix(".txt"), sam_labels)
 
-        draw_detections(img_path, merged, vis_dir / rel_path)
+        draw_detections(img_path, merged, vis_dir / rel_path, image_bgr=image)
         final_results.append(
             {
                 "image": str(img_path),
