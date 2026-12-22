@@ -29,7 +29,7 @@ from src.assist.sam_annotate import (
     save_yolo_label,
     set_sam_image,
 )
-from src.detect.infer import detect_image, draw_detections, load_detector
+from src.detect.infer import detect_images, draw_detections, load_detector
 from src.utils.common import (
     ensure_dir,
     list_images,
@@ -117,8 +117,8 @@ def run_pipeline(
     # ---------- 1. YOLO 初检 ----------
     model = load_detector(weights=weights, device=device)
     yolo_results: list[dict[str, Any]] = []
-    for img_path in images:
-        dets = detect_image(model, img_path, conf=conf, iou=iou, imgsz=imgsz)
+    batch_results = detect_images(model, images, conf=conf, iou=iou, imgsz=imgsz)
+    for img_path, dets in zip(images, batch_results, strict=True):
         yolo_results.append(
             {"image": str(img_path), "count": len(dets), "detections": dets}
         )

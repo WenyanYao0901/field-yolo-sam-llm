@@ -16,6 +16,7 @@ LLM 质检与报告模块（语言大模型：DeepSeek / GPT）。
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 from collections import Counter
@@ -26,13 +27,27 @@ import requests
 
 
 def _chat_completions_url(base_url: str) -> str:
-    """Build an OpenAI-compatible endpoint without duplicating ``/v1``."""
+    """Build an OpenAI-compatible endpoint from a root, v1, or full URL."""
     normalized = base_url.strip().rstrip("/")
     if not normalized:
         raise ValueError("LLM base_url 不能为空")
+    if normalized.endswith("/chat/completions"):
+        return normalized
     if normalized.endswith("/v1"):
         return normalized + "/chat/completions"
     return normalized + "/v1/chat/completions"
+
+
+def _validate_request_options(model: str, temperature: float, timeout: int) -> None:
+    """在读取密钥和发送网络请求前校验 LLM 参数。"""
+    if not model.strip():
+        raise ValueError("LLM model 不能为空")
+    if not isinstance(temperature, (int, float)) or isinstance(temperature, bool):
+        raise ValueError("LLM temperature 必须为数值")
+    if not math.isfinite(float(temperature)) or not 0 <= temperature <= 2:
+        raise ValueError(f"LLM temperature 必须在 [0, 2] 内，当前为 {temperature}")
+    if isinstance(timeout, bool) or not isinstance(timeout, int) or timeout <= 0:
+        raise ValueError(f"LLM timeout 必须为正整数，当前为 {timeout}")
 
 
 def _basename(path: str) -> str:
@@ -164,6 +179,8 @@ def review_with_llm(
           "summary_sent": {...}  # 实际发给模型的摘要
         }
     """
+    _validate_request_options(model, temperature, timeout)
+    url = _chat_completions_url(base_url)
     api_key = resolve_api_key()
     summary = build_detection_summary(final_results, hard_examples)
 
@@ -182,7 +199,6 @@ def review_with_llm(
         + json.dumps(summary, ensure_ascii=False, indent=2)
     )
 
-    url = _chat_completions_url(base_url)
     payload = {
         "model": model,
         "temperature": temperature,
@@ -204,12 +220,21 @@ def review_with_llm(
     if resp.status_code >= 400:
         raise RuntimeError(f"LLM API 失败 HTTP {resp.status_code}: {resp.text[:800]}")
 
-    data = resp.json()
+    try:
+        data = resp.json()
+    except requests.exceptions.JSONDecodeError as exc:
+        content_type = resp.headers.get("Content-Type", "unknown")
+        raise RuntimeError(
+            f"LLM 响应不是有效 JSON: HTTP {resp.status_code}, "
+            f"Content-Type={content_type}"
+        ) from exc
     try:
         content = data["choices"][0]["message"]["content"]
     except (KeyError, IndexError, TypeError) as exc:
         raise RuntimeError(f"LLM 响应结构异常: {data}") from exc
 
+    if not isinstance(content, str):
+        raise RuntimeError("LLM 响应结构异常: message.content 应为字符串")
     parsed = _extract_json_object(content)
     if "qc" not in parsed or "report_md" not in parsed:
         raise ValueError("LLM JSON 缺少必要字段 qc / report_md")

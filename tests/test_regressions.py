@@ -4,18 +4,54 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import cv2
 import numpy as np
 
 from src.assist.sam_annotate import _mask_to_yolo_bbox, yolo_bbox_to_xyxy
-from src.detect.infer import draw_detections
+from src.detect.infer import detect_images, draw_detections
 from src.pipeline.run import run_pipeline
 from src.utils.common import list_images, save_json, validate_inference_params
 
 
 class RegressionTests(unittest.TestCase):
+    def test_batch_detection_uses_one_streaming_predict_call(self):
+        box = SimpleNamespace(
+            cls=np.array([1]),
+            conf=np.array([0.75]),
+            xyxy=np.array([[1.0, 2.0, 10.0, 12.0]]),
+        )
+
+        class FakeModel:
+            names = ["maize", "weed"]
+
+            def __init__(self):
+                self.calls = []
+
+            def predict(self, **kwargs):
+                self.calls.append(kwargs)
+                return iter(
+                    [SimpleNamespace(boxes=[box]), SimpleNamespace(boxes=None)]
+                )
+
+        model = FakeModel()
+        results = detect_images(model, ["a.jpg", "b.jpg"], imgsz=320)
+        self.assertEqual(len(model.calls), 1)
+        self.assertTrue(model.calls[0]["stream"])
+        self.assertEqual(model.calls[0]["source"], ["a.jpg", "b.jpg"])
+        self.assertEqual(results[0][0]["class_name"], "weed")
+        self.assertEqual(results[1], [])
+
+    def test_batch_detection_rejects_result_count_mismatch(self):
+        model = SimpleNamespace(
+            names={},
+            predict=lambda **_: iter([SimpleNamespace(boxes=None)]),
+        )
+        with self.assertRaisesRegex(RuntimeError, "结果数与输入不一致"):
+            detect_images(model, ["a.jpg", "b.jpg"])
+
     def test_mask_bounds_cover_pixel_edges(self):
         for bounds in [(0, 0, 10, 8), (2, 3, 8, 7), (0, 0, 2, 2)]:
             with self.subTest(bounds=bounds):
@@ -83,12 +119,13 @@ class RegressionTests(unittest.TestCase):
             det = {'class_id': 0, 'class_name': 'crop', 'confidence': 0.9,
                    'bbox_xyxy': [2, 2, 20, 20]}
             with patch('src.pipeline.run.load_detector'), \
-                 patch('src.pipeline.run.detect_image', return_value=[det]), \
+                 patch('src.pipeline.run.detect_images', return_value=[[det]]) as batch, \
                  patch('src.pipeline.run.load_sam') as sam, \
                  patch('src.pipeline.run.review_with_llm') as llm, \
                  patch('src.pipeline.run.cv2.imread', wraps=cv2.imread) as read:
                 summary = run_pipeline(str(source), save_dir=str(output), skip_sam=True, skip_llm=True)
             self.assertEqual(read.call_count, 1)
+            batch.assert_called_once()
             sam.assert_not_called()
             llm.assert_not_called()
             self.assertEqual(summary['total_detections'], 1)
@@ -107,7 +144,7 @@ class RegressionTests(unittest.TestCase):
             refined = {'bbox_xyxy': [3, 3, 19, 19], 'yolo_bbox': [0.275, 0.275, 0.4, 0.4],
                        'sam_score': 0.9, 'mask': np.ones((40, 40), dtype=np.uint8)}
             with patch('src.pipeline.run.load_detector'), \
-                 patch('src.pipeline.run.detect_image', return_value=[det, det]), \
+                 patch('src.pipeline.run.detect_images', return_value=[[det, det]]), \
                  patch('src.pipeline.run.load_sam'), \
                  patch('src.pipeline.run.set_sam_image', return_value=(40, 40)) as encode, \
                  patch('src.pipeline.run.predict_box_prompt', return_value=refined) as predict:

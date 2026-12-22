@@ -62,31 +62,60 @@ def detect_image(
         检测列表，每项包含：
             class_id / class_name / confidence / bbox_xyxy
     """
+    return detect_images(model, [image_path], conf=conf, iou=iou, imgsz=imgsz)[0]
+
+
+def _parse_result(result: Any, names: dict[int, str] | list[str]) -> list[dict[str, Any]]:
+    """将单张 Ultralytics Result 转换为项目的结构化检测列表。"""
+    detections: list[dict[str, Any]] = []
+    if result.boxes is None:
+        return detections
+    for box in result.boxes:
+        cls_id = int(box.cls.item())
+        if isinstance(names, dict):
+            class_name = names.get(cls_id, str(cls_id))
+        else:
+            class_name = names[cls_id] if 0 <= cls_id < len(names) else str(cls_id)
+        detections.append(
+            {
+                "class_id": cls_id,
+                "class_name": class_name,
+                "confidence": float(box.conf.item()),
+                "bbox_xyxy": [float(x) for x in box.xyxy[0].tolist()],
+            }
+        )
+    return detections
+
+
+def detect_images(
+    model: YOLO,
+    image_paths: list[str | Path],
+    conf: float = 0.25,
+    iou: float = 0.45,
+    imgsz: int = 640,
+) -> list[list[dict[str, Any]]]:
+    """Stream a batch through one predictor invocation while preserving order.
+
+    ``stream=True`` keeps memory bounded for large field datasets, while a
+    single call avoids rebuilding Ultralytics predictor state for every image.
+    """
+    if not image_paths:
+        return []
     results = model.predict(
-        source=str(image_path),
+        source=[str(path) for path in image_paths],
         conf=conf,
         iou=iou,
         imgsz=imgsz,
-        verbose=False,  # 关闭逐图冗余日志，由外层统一打印
+        stream=True,
+        verbose=False,
     )
     names = model.names
-    detections: list[dict[str, Any]] = []
-    for r in results:
-        # 无目标时 boxes 可能为空
-        if r.boxes is None:
-            continue
-        for box in r.boxes:
-            cls_id = int(box.cls.item())
-            detections.append(
-                {
-                    "class_id": cls_id,
-                    "class_name": names.get(cls_id, str(cls_id)),
-                    "confidence": float(box.conf.item()),
-                    # xyxy：便于可视化与后续送入 SAM
-                    "bbox_xyxy": [float(x) for x in box.xyxy[0].tolist()],
-                }
-            )
-    return detections
+    parsed = [_parse_result(result, names) for result in results]
+    if len(parsed) != len(image_paths):
+        raise RuntimeError(
+            f"YOLO 返回结果数与输入不一致: {len(parsed)} != {len(image_paths)}"
+        )
+    return parsed
 
 
 def draw_detections(
@@ -157,8 +186,8 @@ def run_detect(
     vis_dir = ensure_dir(out_dir / "vis")
     all_results: list[dict[str, Any]] = []
 
-    for img_path in images:
-        dets = detect_image(model, img_path, conf=conf, iou=iou, imgsz=imgsz)
+    batch_results = detect_images(model, images, conf=conf, iou=iou, imgsz=imgsz)
+    for img_path, dets in zip(images, batch_results, strict=True):
         rel_path = relative_image_path(img_path, source)
         draw_detections(img_path, dets, vis_dir / rel_path)
         all_results.append(

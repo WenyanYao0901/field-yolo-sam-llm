@@ -16,6 +16,9 @@ This repository implements a decoupled YOLO + SAM + LLM workflow:
 
 Target classes: maize seedling, broadleaf weed, grass weed.
 
+Directory inference uses a single streaming YOLO predictor call, preserving
+input order while keeping memory bounded for larger field batches.
+
 > For field three-class detection, use your fine-tuned `best.pt`. The default `yolov8s.pt` is COCO pretrained and is only for smoke-testing the pipeline.
 
 ## Requirements

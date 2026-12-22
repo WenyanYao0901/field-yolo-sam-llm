@@ -2,6 +2,21 @@
 
 All notable changes to this project are documented here.
 
+## [Unreleased]
+
+### Changed
+
+- Batch directory inference now uses one streaming YOLO predictor invocation,
+  reducing repeated predictor setup while keeping memory bounded.
+- LLM configuration is validated before credential lookup or network access.
+- LLM endpoints accept API roots, `/v1` roots, or complete chat-completions
+  URLs, and malformed non-JSON responses now produce stable diagnostic errors.
+
+### Tests
+
+- Added regression coverage for streaming batch order/count, complete endpoint
+  URLs, invalid LLM options, and non-JSON provider responses.
+
 ## [0.1.0] - 2026-09-23
 
 ### Added
