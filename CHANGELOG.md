@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ### Changed
 
+- The default detector and training initialization changed from YOLOv8s to
+  YOLO26s; Ultralytics is now constrained to the YOLO26-capable 8.4 series.
 - Batch directory inference now uses one streaming YOLO predictor invocation,
   reducing repeated predictor setup while keeping memory bounded.
 - LLM configuration is validated before credential lookup or network access.

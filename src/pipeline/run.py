@@ -59,7 +59,7 @@ def _should_refine_box(
 
 def run_pipeline(
     source: str,
-    weights: str = "yolov8s.pt",
+    weights: str = "yolo26s.pt",
     conf: float = 0.25,
     iou: float = 0.45,
     imgsz: int = 640,

@@ -19,7 +19,9 @@ Target classes: maize seedling, broadleaf weed, grass weed.
 Directory inference uses a single streaming YOLO predictor call, preserving
 input order while keeping memory bounded for larger field batches.
 
-> For field three-class detection, use your fine-tuned `best.pt`. The default `yolov8s.pt` is COCO pretrained and is only for smoke-testing the pipeline.
+> For field three-class detection, use your fine-tuned `best.pt`. The default
+> `yolo26s.pt` is COCO pretrained and is the recommended initialization/smoke-test
+> model; it cannot directly replace field-specific fine-tuning.
 
 ## Requirements
 
@@ -45,7 +47,7 @@ python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 
-# Place weights locally, e.g. yolov8s.pt and weights/sam_vit_b_01ec64.pth
+# Place weights locally, e.g. yolo26s.pt and weights/sam_vit_b_01ec64.pth
 export LLM_API_KEY='your_key'
 
 # Full pipeline（默认读取 configs/default.yaml，命令行可覆盖）

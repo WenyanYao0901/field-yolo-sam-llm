@@ -102,7 +102,7 @@ LLM 已被探索用于农业问答、病虫害知识检索与田间管理建议�
 
 ### 3.3 YOLO 检测主干
 
-采用 Ultralytics YOLO（默认 YOLOv8s，可替换为 YOLO11 等）作为检测器。训练数据采用标准 YOLO 格式：
+采用 Ultralytics YOLO26s 作为默认检测器，YOLOv8s/YOLO11s 作为论文对比基线。训练数据采用标准 YOLO 格式：
 
 - 图像：`data/images/{train,val,test}/`  
 - 标签：`data/labels/{train,val,test}/`，同名 `.txt`  
@@ -274,7 +274,7 @@ T \approx T_y + m_r\,T_s.
 
 ### 4.2 对比方法与消融
 
-**检测基线：** YOLOv5s/YOLOv8s/YOLO11s、RT-DETR 等同量级模型。  
+**检测基线：** YOLOv5s/YOLOv8s/YOLO11s/YOLO26s、RT-DETR 等同量级模型。
 
 **消融设置：**
 
@@ -308,6 +308,7 @@ T \approx T_y + m_r\,T_s.
 |------|----|----|-------|----------|--------|------|
 | YOLOv8s | — | — | — | — | — | 基线 |
 | YOLO11s | — | — | — | — | — | 基线 |
+| YOLO26s | — | — | — | — | — | 默认主干 |
 | YOLO+全图SAM | — | — | — | — | — | 成本高 |
 | **本文（难例SAM）** | — | — | — | — | — | 主结果 |
 

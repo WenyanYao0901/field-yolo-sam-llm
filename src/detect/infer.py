@@ -26,13 +26,14 @@ from src.utils.common import (
 )
 
 
-def load_detector(weights: str = "yolov8s.pt", device: str = "") -> YOLO:
+def load_detector(weights: str = "yolo26s.pt", device: str = "") -> YOLO:
     """
     加载 YOLO 检测模型。
 
     参数:
         weights: 权重文件
-            - yolov8s.pt / yolo11s.pt：官方预训练（首次自动下载）
+            - yolo26s.pt：当前默认的官方预训练起点（首次自动下载）
+            - 自训 best.pt：田间三类业务权重
             - 自训 best.pt：田间微调后的业务权重
         device: 设备字符串，空则自动选择
     """
@@ -160,7 +161,7 @@ def draw_detections(
 
 def run_detect(
     source: str,
-    weights: str = "yolov8s.pt",
+    weights: str = "yolo26s.pt",
     conf: float = 0.25,
     iou: float = 0.45,
     imgsz: int = 640,

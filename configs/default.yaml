@@ -6,7 +6,7 @@
 # ---------- 主模型：YOLO 实时检测 ----------
 model:
   # 通用预训练仅用于跑通流程；田间三类请换成 runs/detect/train/.../best.pt
-  name: yolov8s.pt
+  name: yolo26s.pt
   imgsz: 640         # 训练与推理输入边长
   conf: 0.25         # 默认置信度阈值
   iou: 0.45          # NMS IoU 阈值

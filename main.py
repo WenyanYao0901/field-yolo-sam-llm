@@ -53,7 +53,7 @@ def build_parser(defaults: dict | None = None) -> argparse.ArgumentParser:
     p_run.add_argument(
         "--weights",
         type=str,
-        default=_get("weights", "yolov8s.pt"),
+        default=_get("weights", "yolo26s.pt"),
         help="YOLO 权重；田间三类检测请用自训 best.pt",
     )
     p_run.add_argument(
@@ -140,7 +140,7 @@ def build_parser(defaults: dict | None = None) -> argparse.ArgumentParser:
     p_det.add_argument(
         "--weights",
         type=str,
-        default=_get("weights", "yolov8s.pt"),
+        default=_get("weights", "yolo26s.pt"),
         help="YOLO 权重；田间三类检测请用自训 best.pt",
     )
     p_det.add_argument(
@@ -161,7 +161,7 @@ def build_parser(defaults: dict | None = None) -> argparse.ArgumentParser:
     p_train = sub.add_parser("train", help="用标注数据训练 YOLO")
     p_train.add_argument("--data", type=str, default="configs/field.yaml", help="数据集配置")
     p_train.add_argument(
-        "--weights", type=str, default=_get("weights", "yolov8s.pt"), help="预训练起点"
+        "--weights", type=str, default=_get("weights", "yolo26s.pt"), help="预训练起点"
     )
     p_train.add_argument("--epochs", type=int, default=50, help="训练轮数")
     p_train.add_argument("--batch", type=int, default=8, help="batch size")

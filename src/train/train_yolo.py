@@ -18,7 +18,7 @@ from src.utils.common import pick_device
 
 def train_yolo(
     data_yaml: str = "configs/field.yaml",
-    weights: str = "yolov8s.pt",
+    weights: str = "yolo26s.pt",
     epochs: int = 50,
     batch: int = 8,
     imgsz: int = 640,
